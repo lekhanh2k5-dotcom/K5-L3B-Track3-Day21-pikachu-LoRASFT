@@ -4,8 +4,8 @@ Tên nhóm: pikachu · Lớp: L3B · Repo: K5-L3B-Track3-Day21-pikachu-LoRASFT
 
 | STT | Họ và tên | MSSV | Vai trò | Đã nộp link LMS |
 |---|---|---|---|---|
-| 1 | Lê Ngọc Khánh (trưởng nhóm) | 2A202603804 | Phần dùng GPU (máy local RTX 3050): CP2 train, CP3 so sánh, CP4 export GGUF, chạy các bonus cần train; REPORT §2 (config, thời gian, loss), §3, §4 | [có / chưa] |
-| 2 | Nguyễn Quốc Quang Anh | 2A202604120 | Phần không cần GPU: CP1 mask audit + nhận xét; dữ liệu CP2 (số row, split theo task_id, đọc 10 row PASS); tính rank q_proj,v_proj cân tham số + giải thích bonus; đối chiếu REPORT với results/, verify.py; REPORT §1, §2 (dữ liệu), §5 | [có / chưa] |
+| 1 | Lê Ngọc Khánh (trưởng nhóm) | 2A202603804 | CP2 train, CP3 so sánh, CP4 export GGUF (máy local RTX 3050), bonus `--no-template-kwargs`; viết REPORT §1–§5; upload adapter + GGUF | [có / chưa] |
+| 2 | Nguyễn Quốc Quang Anh | 2A202604120 | CP1 mask audit + nhận xét (`submission/mask_audit.md`, `results/mask_audit.json`); đối chiếu REPORT với results/, chạy verify.py | [có / chưa] |
 
 # Cá nhân
 
@@ -13,8 +13,8 @@ Mỗi thành viên có một mục, đặt tên theo mẫu `## HoVaTen-MSSV` (kh
 
 ## LeNgocKhanh-2A202603804
 
-- Checkpoint đã làm: [điền]
-- Đã làm gì: [viết 2–3 câu]
+- Checkpoint đã làm: CP2, CP3, CP4 (+ bonus `--no-template-kwargs`)
+- Đã làm gì: Train adapter LoRA live trên GPU RTX 3050 6GB (r=16, α=32, all-linear, 1 040 row, 23,6 phút), bật `--lean-loss` để vừa 6 GB VRAM và kiểm chứng loss khớp bản gốc. Chạy so sánh base (zero/few) với adapted trên 60 task dev, k = 3, kèm regression SQL; export GGUF f16/Q8_0/Q4_K_M và chạy lại dev; chạy bonus `--no-template-kwargs`. Viết REPORT §1–§5 và upload adapter + GGUF lên GitHub Release.
 - Đóng góp: [số]%
 
 ## NguyenQuocQuangAnh-2A202604120
