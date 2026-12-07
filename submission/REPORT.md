@@ -38,8 +38,14 @@ Trên tool, adapter đạt 180/180 lượt PASS và vượt prompt tốt nhất 
 
 Khi bỏ `enable_thinking=false`, pass^3 lần lượt giảm còn 0,2333, 0,20 và 0,20. Với f16, token đầu ra trung vị mỗi lượt tăng từ 69 lên 233,5. Cả 39 lượt thiếu câu trả lời cuối đều dùng hết 160 token đầu ra, phù hợp với giả thuyết model hết ngân sách khi sinh phần suy nghĩ. [Export](../results/export.json) · [Bonus template](../results/bonus/no_template_kwargs/README.md)
 
-Phép tính cho bonus Q,V cho rank 70 (α=140 để giữ α/r=2), với 10.035.200 tham số so với 10.092.544 ở all-linear r=16, chênh 0,57%. Nhóm chưa chạy cấu hình Q,V. [Cơ sở tính rank](../results/data_audit.json)
+Bonus Q,V: rank 70 (α=140 để giữ α/r=2) cho 10.035.200 tham số so với 10.092.544 ở all-linear r=16, chênh 0,57%. Cùng dữ liệu, lr, seed, `--lean-loss`; train 19,2 phút, loss 0,6457 → 0,0044. Đánh giá trên cùng 60 task dev, k=3, live.
 
+| Adapter | Tham số | Tool pass^1 · pass^3 | Tool token/lượt PASS | SQL pass^3 (regression) |
+|---|---:|---:|---:|---:|
+| all-linear r=16 | 10.092.544 | 1,00 · 1,00 | 3.396 | 0,3333 |
+| q_proj,v_proj r=70 | 10.035.200 | 0,9444 · 0,90 | 3.538 | 0,30 |
+
+[Kết quả Q,V](../results/bonus/qv_r70/summary.md) · [Cơ sở tính rank](../results/data_audit.json)
 ## 5 · Giới hạn
 
 Kết quả chỉ bao phủ một seed và các task LogiX có thể dùng chung mẫu sinh. Điểm tối đa ở 30 task export chưa loại trừ suy giảm trên task khó hơn. Trong 10 mẫu tool PASS được rà, A-0123 gửi đúng kênh Zalo nhưng thiếu thông tin “đã nhận hàng”. Checker trạng thái có thể bỏ sót lỗi nội dung này. [Mẫu đã rà](../results/data_audit.json)
