@@ -19,6 +19,6 @@ Mỗi thành viên có một mục, đặt tên theo mẫu `## HoVaTen-MSSV` (kh
 
 ## NguyenQuocQuangAnh-2A202604120
 
-- Checkpoint đã làm: [điền]
-- Đã làm gì: [viết 2–3 câu]
+- Checkpoint đã làm: CP1, kiểm tra dữ liệu CP2 và đối chiếu kết quả CP3–CP4.
+- Đã kiểm tra mask trên A-0002, rà split theo task ID và 10 trajectory PASS, tính rank Q,V cân tham số. Đã kiểm tra metadata train, tính lại điểm và token từ từng lượt, đối chiếu REPORT với kết quả HF, GGUF và bonus, rồi chạy verify.py.
 - Đóng góp: 50%

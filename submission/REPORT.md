@@ -1,55 +1,45 @@
-# LAB 21 · Báo cáo (1 trang)
+# LAB 21 · LoRA SFT trên Qwen3-0.6B
 
-Nhóm: pikachu (Lê Ngọc Khánh, Nguyễn Quốc Quang Anh) · Máy: GPU local NVIDIA RTX 3050 6GB Laptop (Windows, bf16) · Adapter: live do nhóm train
-Đường: LogiX · Model: Qwen/Qwen3-0.6B
-Repo: K5-L3B-Track3-Day21-pikachu-LoRASFT · Thành viên và đóng góp: xem `TEAM.md`
-Link adapter / GGUF: https://github.com/lekhanh2k5-dotcom/K5-L3B-Track3-Day21-pikachu-LoRASFT/releases/tag/n21-lora-v1 · Công cụ AI đã dùng: Claude Code (viết/sửa code, chạy pipeline, gom số liệu từ results/)
+Nhóm pikachu · Lê Ngọc Khánh, Nguyễn Quốc Quang Anh · LogiX · Adapter `live` do nhóm train trên RTX 3050 Laptop 6 GB, Windows, bf16. Repo `K5-L3B-Track3-Day21-pikachu-LoRASFT`. [Thành viên và đóng góp](../TEAM.md) · [Adapter và ba file GGUF](https://github.com/lekhanh2k5-dotcom/K5-L3B-Track3-Day21-pikachu-LoRASFT/releases/tag/n21-lora-v1)
+
+Công cụ AI đã dùng gồm Claude Code cho pipeline train, đánh giá, export và Codex cho mask audit, rà dữ liệu, đối chiếu báo cáo.
 
 ## 1 · Mask audit
-Chỉ phần quyết định cuối của assistant (khối `<tool_call>…` ở lượt cuối, mask: "last") được tính loss. Toàn bộ system prompt, mô tả tool, lời người dùng, kết quả tool trả về và các lượt assistant trước đó bị loại khỏi loss. Phần được tính loss chỉ chiếm 34 400 / 1 118 648 token (3,1%). Lý do: mục tiêu là dạy model quyết định gọi tool nào, theo thứ tự nào. Nếu tính loss trên phần còn lại, model sẽ học chép lại prompt và output của tool, là những thứ nó không bao giờ phải tự sinh ra lúc chạy thật.
 
-## 2 · Train
-Config: r=16, α=32, target modules all-linear, lr 2e-4, 1 epoch (effective batch 8, max_length 1536) · rows: 1040 · thời gian: 23.6 phút.
-Loss: 0.6846 (bước 5) → 0.0059 (bước 130). Train bật `--lean-loss` (thêm vào `labkit/train.py`): chỉ tính logits ở vị trí dự đoán token mang loss, vì GPU 6 GB hết bộ nhớ ở logits vocab 152k khi chạy mặc định; trên một batch thật, loss và gradient khớp bản gốc tới 6e-8 (cùng chuẩn hoá `num_items_in_batch`), config train không đổi.
-Loss thấp chỉ cho biết model đã chép lại gần như chính xác các token quyết định có sẵn trong dữ liệu train. Nó không đo việc model có làm đúng các task dev chưa từng thấy, cũng không đo trạng thái cuối trong database (đúng xe, đúng shipment) sau khi chạy hết chuỗi tool. Loss về gần 0 chỉ sau khoảng 30/130 bước và vẫn nhảy lên lẻ tẻ (0,0162 ở bước 80). Hiện tượng này hợp với cả hai khả năng: model học được luật, hoặc model thuộc lòng mẫu. Vì vậy chúng tôi chỉ kết luận dựa trên pass^k ở §3, không dựa vào loss.
+Ở bước 3/4 của A-0002, chỉ 37/1.194 token mang loss (3,1%), gồm lệnh `assign_vehicle` và token kết thúc lượt. Kết quả tra xe là ngữ cảnh để model chọn XL-89; tính loss trên danh sách này sẽ dạy model tự sinh dữ liệu xe. Prompt suy luận khớp phần đầu của dòng train. [Audit](mask_audit.md)
 
-## 3 · Base vs adapted trên cùng dev task / benchmark item IDs (k = 3)
+## 2 · Dữ liệu và train
 
-60 task dev mỗi contract, mọi run nhãn `live`. Nguồn: `results/compare.json`, `results/summary.md`.
+Trong 1.058 trajectory, 782 đạt PASS và 727 còn lại sau khử trùng. Tách mỗi quyết định thành một dòng cho 1.040 dòng tool dùng để train và 367 dòng SQL để riêng. Cả 360 task ID train tool đều tách biệt với 60 ID dev tool. [Kiểm tra dữ liệu](../results/data_audit.json)
 
-| | prompt | pass^k | tokens / solved |
-|---|---|---|---|
-| base (prompt tốt nhất) | few | 0.27 (0.2667) | 13117 |
-| adapted | zero | 1.00 | 3396 |
-| regression: contract còn lại (sql) | base → adapted | 0.10 → 0.33 (0.3333) | |
+LoRA all-linear, r=16, α=32, lr=2e-4, 1 epoch, batch hiệu dụng 8, max_length 1.536, seed 21. Run mất 23,6 phút, dùng `--lean-loss` để vừa VRAM. Trong 1.118.648 token có 34.400 token mang loss. Loss từ 0,6846 ở bước 5 xuống 0,0059 ở bước 130 cho thấy model dự đoán tốt hơn trên mẫu train; khả năng hoàn tất tác vụ được đo ở §3. [Metadata gốc trong gói adapter](../results/train_meta.json)
 
-Kết luận:
+## 3 · Base và adapter trên tập dev
 
-Contract tool: adapter (zero-shot) thắng rõ prompt mạnh nhất của base (few-shot). pass^k tăng từ 0,27 lên 1,00 (+0,73, gấp khoảng 3,7 lần), pass^1 tăng từ 0,30 lên 1,00, và không có lượt nào FAIL trong 180 lượt.
+Mỗi contract có 60 task dev, mỗi task chạy 3 lượt. pass^3 là tỷ lệ task đạt cả ba lượt. Token/lượt PASS tính cả token tiêu ở lượt thất bại. Mọi run đều live. [Kết quả từng cấu hình](../results/summary.md)
 
-- **Base sai ở đâu:** chủ yếu là vi phạm luật thứ tự gọi tool, tức gọi `assign_vehicle` trước `get_shipment`. Few-shot chỉ sửa được một phần: số lượt vi phạm giảm từ 48 xuống 39, nhưng lại phát sinh 22 lượt đổi sai số xe.
-- **Đổi lại được gì:** adapter đã đưa các ví dụ vào trọng số, nên không phải nhồi chúng vào prompt nữa. Prompt mỗi lần gọi giảm từ 1 917 xuống 1 056 token (ít hơn khoảng 45%). Token cho mỗi task giải được giảm từ 13 117 xuống 3 396 (khoảng 3,9 lần). Một phần mức giảm này đến từ việc giải được nhiều task hơn, không chỉ từ prompt ngắn hơn.
+| Contract | Base zero · pass^3 | Base few · pass^3 | Adapter · pass^3 | Token/lượt PASS, base few → adapter |
+|---|---:|---:|---:|---:|
+| Tool | 0,0667 | 0.27 (0,2667) | 1.00 (zero) | 13.117 → 3.396 |
+| SQL | — | 0,1000 | 0,3333 (few) | 1.743 → 1.221 |
 
-Regression (SQL, không được train): adapter không làm hỏng SQL, pass^k còn tăng từ 0,10 lên 0,33. Nhưng phần tăng gần như hoàn toàn đến từ định dạng: lỗi sai format giảm từ 53 xuống 0 (format 0,71 → 0,98). Ngược lại, lỗi kết quả lệch tăng từ 71 lên 101. Giải thích hợp lý nhất: những câu trước đây bị loại vì sai format nay đã đến được bước so kết quả, và phần lớn trong số đó vẫn sai. Như vậy adapter dạy model "trả lời gọn trong một khối", chứ không cho thấy độ đúng của câu SQL tốt lên.
+Trên tool, adapter đạt 180/180 lượt PASS và vượt prompt tốt nhất của base (few-shot). Prompt trung bình giảm từ 1.917 còn 1.056 token mỗi lần gọi. Trên SQL, cùng prompt few-shot, pass^3 tăng và tỷ lệ đúng định dạng tăng từ 0,71 lên 0,98. Kết quả này chưa tách được mức cải thiện về định dạng khỏi mức cải thiện về logic truy vấn. [So sánh](../results/compare.json)
 
-## 4 · Export
-| file | MB | pass^k |
-|---|---|---|
-| trước export (HF) | — | 1.00 |
-| n21-f16.gguf | 1198.2 | 1.00 |
-| n21-Q8_0.gguf | 639.4 | 1.00 |
-| n21-Q4_K_M.gguf | 396.7 | 1.00 |
+## 4 · Export và bonus
 
-30 task dev contract tool, k = 3, llama.cpp b12977 (bản CPU, Windows); `results/export.json`: `template_in_gguf: true`, `same_task_ids: true`.
-Trên 30 task dev, export không làm mất điểm. Cả f16, Q8_0 và Q4_K_M đều có pass^k 1,00, bằng bản HF trước export (`same_task_ids: true`), dù Q4_K_M nhỏ hơn f16 khoảng 3 lần (396,7 so với 1 198,2 MB). Chat template nằm sẵn trong GGUF (`template_in_gguf: true`). Điều này quan trọng vì llama-server dựng prompt bằng chính template đó. Nếu template khác template lúc train (cách bọc tool call, khối `<think>`), model sẽ nhận đầu vào khác hẳn những gì nó đã học.
+Đo lại trên cùng 30 task tool, k=3, bằng llama.cpp b12977 trên CPU Windows. GGUF chứa chat template.
 
-**Bonus · `--no-template-kwargs`** (`results/bonus/no_template_kwargs/`): pass^k f16 0.2333 · Q8_0 0.2 · Q4_K_M 0.2 (so với 1.00 khi gửi `enable_thinking=false`); trên f16, 39/90 lượt "không có câu trả lời cuối", cả 39 chạm trần 160 token đầu ra; token đầu ra trung vị mỗi lượt 69 → 233.5.
-Khi không gửi `enable_thinking=false`, template của Qwen3 không chèn sẵn khối `<think></think>` rỗng vào phần mở đầu lượt trả lời. Model vì thế bắt đầu "suy nghĩ" trước khi trả lời. Token đầu ra trung vị mỗi lượt tăng từ 69 lên 233,5, và 39/39 lượt "không có câu trả lời cuối" đều chạm trần 160 token, nghĩa là model hết token khi còn đang suy nghĩ, trước khi kịp đưa ra quyết định. pass^k vì thế tụt từ 1,00 xuống 0,20–0,23. Đây chính là lý do README coi file GGUF "là một model mới cho tới khi dev slice nói khác": cùng một bộ trọng số, chỉ đổi một tham số template lúc chạy mà hành vi đã khác hẳn.
+| Bản chạy | MB | pass^3 |
+|---|---:|---:|
+| HF trước export | — | 1,00 |
+| GGUF f16 | 1.198,2 | 1,00 |
+| GGUF Q8_0 | 639,4 | 1,00 |
+| GGUF Q4_K_M | 396,7 | 1,00 |
 
-## 5 · Điều chúng tôi chưa chắc
-- **Ít task, k nhỏ:** 60 task dev mỗi contract (export chỉ 30), k = 3. Khoảng tin cậy rộng, chênh lệch nhỏ giữa các run có thể chỉ là nhiễu.
-- **Điểm chạm trần:** adapted và cả 3 file GGUF đều đạt 1,00, nên phép đo không phát hiện được suy giảm nhỏ, ví dụ mất mát do quantize Q4_K_M. Cần tập task khó hơn hoặc lớn hơn mới thấy được.
-- **Nghi vấn trùng phân phối:** dev task và dữ liệu train có thể dùng chung template sinh task. Điểm 1,00 có thể phản ánh việc model thuộc mẫu hơn là hiểu luật. Chưa kiểm tra trên task có cấu trúc khác.
-- **Một seed:** chỉ có seed 21, một cấu hình LoRA, 1 epoch. Chưa biết kết quả có ổn định qua các seed khác không.
-- **Khác môi trường:** train và eval HF chạy trên GPU RTX 3050 (bf16, có `--lean-loss`), còn export chạy trên llama.cpp b12977 bản CPU, Windows. Kết quả có thể khác trên backend hoặc phiên bản khác.
-- **SQL:** chỉ có lý do FAIL chính của mỗi lượt, chưa phân tích được câu SQL sai vì logic hay vì schema.
+Khi bỏ `enable_thinking=false`, pass^3 lần lượt giảm còn 0,2333, 0,20 và 0,20. Với f16, token đầu ra trung vị mỗi lượt tăng từ 69 lên 233,5. Cả 39 lượt thiếu câu trả lời cuối đều dùng hết 160 token đầu ra, phù hợp với giả thuyết model hết ngân sách khi sinh phần suy nghĩ. [Export](../results/export.json) · [Bonus template](../results/bonus/no_template_kwargs/README.md)
+
+Phép tính cho bonus Q,V cho rank 70 (α=140 để giữ α/r=2), với 10.035.200 tham số so với 10.092.544 ở all-linear r=16, chênh 0,57%. Nhóm chưa chạy cấu hình Q,V. [Cơ sở tính rank](../results/data_audit.json)
+
+## 5 · Giới hạn
+
+Kết quả chỉ bao phủ một seed và các task LogiX có thể dùng chung mẫu sinh. Điểm tối đa ở 30 task export chưa loại trừ suy giảm trên task khó hơn. Trong 10 mẫu tool PASS được rà, A-0123 gửi đúng kênh Zalo nhưng thiếu thông tin “đã nhận hàng”. Checker trạng thái có thể bỏ sót lỗi nội dung này. [Mẫu đã rà](../results/data_audit.json)
