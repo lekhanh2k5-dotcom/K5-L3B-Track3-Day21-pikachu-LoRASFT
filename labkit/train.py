@@ -39,6 +39,7 @@ class Config:
     out: str = "adapters/n21-lora"
     data: str | None = None                # free track: your own dataset (JSONL / hf:…); None = LogiX pool
     mask: str = "last"                     # free track: "last" (one row per assistant turn) | "all-assistant"
+    lean_loss: bool = False                # compute logits only where a label is supervised (same loss, far less VRAM)
 
 
 def build_dataset(tok, cfg: Config):
@@ -90,9 +91,34 @@ def build_custom_dataset(tok, cfg: Config):
     return feats, report
 
 
+def supervised_logit_positions(labels):
+    """Sorted positions t whose logits predict a supervised token (label at t + 1 != IGNORE), union over the batch.
+    With the "last" mask these are only the final decision of each row, ~3% of the sequence."""
+    import torch
+    sup = (labels[:, 1:] != IGNORE).any(dim=0)
+    return torch.nonzero(sup, as_tuple=False).flatten()
+
+
+def lean_causal_lm_loss(outputs, labels, num_items_in_batch=None):
+    """Same value as transformers' ForCausalLMLoss (fp32 cross-entropy on shifted labels, summed, divided by
+    num_items_in_batch or by the number of supervised tokens), but the model only produced logits at the
+    positions returned by supervised_logit_positions(labels) (passed as logits_to_keep by the Collator)."""
+    import torch.nn.functional as F
+    keep = supervised_logit_positions(labels).to(labels.device)
+    logits = outputs.logits.float()                          # [B, len(keep), V]
+    targets = labels[:, keep + 1].to(logits.device)          # the token each kept position predicts
+    total = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1),
+                            ignore_index=IGNORE, reduction="sum")
+    denom = num_items_in_batch if num_items_in_batch is not None else (targets != IGNORE).sum()
+    if hasattr(denom, "to"):
+        denom = denom.to(total.device)
+    return total / denom
+
+
 class Collator:
-    def __init__(self, pad_id: int):
+    def __init__(self, pad_id: int, lean: bool = False):
         self.pad = pad_id
+        self.lean = lean
 
     def __call__(self, batch):
         import torch
@@ -105,7 +131,10 @@ class Collator:
             ids[i, :L] = torch.tensor(b["input_ids"])
             lab[i, :L] = torch.tensor(b["labels"])
             att[i, :L] = 1
-        return {"input_ids": ids, "labels": lab, "attention_mask": att}
+        batch_out = {"input_ids": ids, "labels": lab, "attention_mask": att}
+        if self.lean:
+            batch_out["logits_to_keep"] = supervised_logit_positions(lab)
+        return batch_out
 
 
 def train(cfg: Config) -> dict:
@@ -156,8 +185,8 @@ def train(cfg: Config) -> dict:
         report_to=[], seed=cfg.seed, bf16=dev.precision == "bf16", fp16=dev.precision == "fp16",
         use_cpu=dev.device == "cpu", remove_unused_columns=False, dataloader_pin_memory=False,
     )
-    trainer = Trainer(model=model, args=args, train_dataset=ds, data_collator=Collator(tok.pad_token_id),
-                      callbacks=[Log()])
+    trainer = Trainer(model=model, args=args, train_dataset=ds, data_collator=Collator(tok.pad_token_id, cfg.lean_loss),
+                      callbacks=[Log()], compute_loss_func=lean_causal_lm_loss if cfg.lean_loss else None)
     t0 = time.time()
     trainer.train()
     wall = time.time() - t0
