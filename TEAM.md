@@ -4,7 +4,7 @@ Tên nhóm: pikachu · Lớp: L3B · Repo: K5-L3B-Track3-Day21-pikachu-LoRASFT
 
 | STT | Họ và tên | MSSV | Vai trò | Đã nộp link LMS |
 |---|---|---|---|---|
-| 1 | Lê Ngọc Khánh (trưởng nhóm) | 2A202603804 | CP2 train, CP3 so sánh, CP4 export GGUF (máy local RTX 3050), bonus `--no-template-kwargs` và Q,V r=70; viết REPORT §1–§5; upload adapter + GGUF | [có / chưa] |
+| 1 | Lê Ngọc Khánh (trưởng nhóm) | 2A202603804 | CP2 train, CP3 so sánh, CP4 export GGUF (máy local RTX 3050), bonus `--no-template-kwargs` và Q,V r=70; viết REPORT §1–§5; upload adapter + GGUF | có |
 | 2 | Nguyễn Quốc Quang Anh | 2A202604120 | CP1 mask audit + nhận xét (`submission/mask_audit.md`, `results/mask_audit.json`); đối chiếu REPORT với results/, chạy verify.py | [có / chưa] |
 
 # Cá nhân
