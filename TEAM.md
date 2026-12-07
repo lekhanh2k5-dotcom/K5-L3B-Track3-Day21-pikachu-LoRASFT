@@ -15,10 +15,10 @@ Mỗi thành viên có một mục, đặt tên theo mẫu `## HoVaTen-MSSV` (kh
 
 - Checkpoint đã làm: CP2, CP3, CP4 (+ bonus `--no-template-kwargs`)
 - Đã làm gì: Train adapter LoRA live trên GPU RTX 3050 6GB (r=16, α=32, all-linear, 1 040 row, 23,6 phút), bật `--lean-loss` để vừa 6 GB VRAM và kiểm chứng loss khớp bản gốc. Chạy so sánh base (zero/few) với adapted trên 60 task dev, k = 3, kèm regression SQL; export GGUF f16/Q8_0/Q4_K_M và chạy lại dev; chạy bonus `--no-template-kwargs`. Viết REPORT §1–§5 và upload adapter + GGUF lên GitHub Release.
-- Đóng góp: [số]%
+- Đóng góp: 50%
 
 ## NguyenQuocQuangAnh-2A202604120
 
 - Checkpoint đã làm: [điền]
 - Đã làm gì: [viết 2–3 câu]
-- Đóng góp: [số]%
+- Đóng góp: 50%
