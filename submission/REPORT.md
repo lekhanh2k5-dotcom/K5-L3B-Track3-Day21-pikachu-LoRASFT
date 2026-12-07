@@ -45,7 +45,7 @@ Bonus Q,V: rank 70 (α=140 để giữ α/r=2) cho 10.035.200 tham số so với
 | all-linear r=16 | 10.092.544 | 1,00 · 1,00 | 3.396 | 0,3333 |
 | q_proj,v_proj r=70 | 10.035.200 | 0,9444 · 0,90 | 3.538 | 0,30 |
 
-[Kết quả Q,V](../results/bonus/qv_r70/summary.md) · [Cơ sở tính rank](../results/data_audit.json)
+Cùng khoảng 10M tham số, all-linear r=16 hơn Q,V r=70 trên tool: pass^3 1,00 so với 0,90, và 10/180 lượt FAIL của Q,V (6 task) đều do thiếu một hành động (tin nhắn, đổi trạng thái xe, ticket), không có lỗi format. Chúng tôi đoán chỉ chỉnh attention mà bỏ qua MLP thì yếu hơn khi cần học luật "làm thêm bước Y", nhưng với 1 seed, 60 task và chênh lệch chỉ ở 6 task, kết quả này chưa chắc chắn. [Kết quả Q,V](../results/bonus/qv_r70/README.md) · [Cơ sở tính rank](../results/data_audit.json)
 ## 5 · Giới hạn
 
 Kết quả chỉ bao phủ một seed và các task LogiX có thể dùng chung mẫu sinh. Điểm tối đa ở 30 task export chưa loại trừ suy giảm trên task khó hơn. Trong 10 mẫu tool PASS được rà, A-0123 gửi đúng kênh Zalo nhưng thiếu thông tin “đã nhận hàng”. Checker trạng thái có thể bỏ sót lỗi nội dung này. [Mẫu đã rà](../results/data_audit.json)
